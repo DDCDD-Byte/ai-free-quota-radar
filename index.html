@@ -23,7 +23,19 @@ t.push(d.is_free===1?'<span class="tag ok">明确免费</span>':d.is_free===0?'<
 t.push(d.no_card===1?'<span class="tag ok">明确免绑卡</span>':d.no_card===0?'<span class="tag warn">需绑卡/付费方式</span>':'<span class="tag warn">绑卡未标注</span>');return t.join('')}
 function card(d,why){return `<div class="card"><h3>${esc(d.title)}</h3><div>${tags(d)}</div><p class="meta">${esc(d.provider||'厂商未标注')} · ${esc(d.amount_text||'金额未标注')}${d.valid_until?' · '+esc(d.valid_until):''}${d.threshold?' · 门槛：'+esc(d.threshold):''}</p>${why?`<p class="meta">为什么推：${esc(why)}</p>`:''}<p class="meta">${d.claim_url?`<a href="${esc(d.claim_url)}" target="_blank" rel="noopener">领取/官方页</a> · `:''}<a href="${esc(d.source_url)}" target="_blank" rel="noopener">来源</a></p></div>`}
 const SYN={'写代码':['代码','编程','claude code','codex','开发'],'聊天':['聊天','对话','deepseek','qwen','glm'],'语音':['语音','tts','合成','转写','音频'],'图像':['图像','生图','视觉','读图','ocr'],'搜索':['搜索','抓取','联网','网页'],'长文档':['长文档','上下文','1m','100万'],'视频':['视频','音视频']};
-function recommend(){const q=document.getElementById('q').value.trim().toLowerCase();let terms=q?[q]:[];
+async function recommend(){const qRaw=document.getElementById('q').value.trim();
+document.getElementById('rec').innerHTML='<p>AI 正在挑…</p>';
+try{
+const pool=DATA.filter(d=>d.gateway_usable===1);
+const resp=await fetch('https://ai-free-quota-radar-ai.yzf-radar.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:qRaw,deals:pool.map(d=>({title:d.title,provider:d.provider,free:d.is_free===1?'是':d.is_free===0?'否':'未标注',card:d.no_card===1?'免绑卡':d.no_card===0?'需绑卡':'未标注'}))})});
+const j=await resp.json();
+if(j.picks&&j.picks.length){
+document.getElementById('rec').innerHTML='<p class="meta">AI 挑选（Cloudflare Workers AI）</p>'+j.picks.filter(x=>pool[x.i]).map(x=>card(pool[x.i],x.reason)).join('');
+return;
+}
+throw new Error('no picks');
+}catch(e){/* AI 不通时走规则版 */}
+const q=qRaw.toLowerCase();let terms=q?[q]:[];
 for(const k in SYN)if(q.includes(k))terms.push(...SYN[k]);
 let pool=DATA.filter(d=>d.gateway_usable===1).map(d=>{const hay=(d.title+' '+(d.provider||'')+' '+(d.usable_for||'')+' '+d.how_to).toLowerCase();
 let score=(d.is_free===1?3:d.is_free===0?-4:0)+(d.no_card===1?3:d.no_card===0?-2:0)+(d.provider?1:0);
